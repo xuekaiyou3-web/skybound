@@ -14,8 +14,8 @@
 (()=>{
 "use strict";
 const W=960,H=540,canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
-let dpr=1,scale=1,offX=0,offY=0,screen="menu",level=1,world=null,cam=0,last=0,muted=false;
-let keys=new Set(),touch=new Set(),pressed={},zones=[],particles=[],player=null,stars=0,hp=5,best=0,entityId=1,dashRequest=false,lastDir={l:0,r:0},lastTouch=false,skills={whirlwind:false,tripleJump:false,shield:false,slam:false},totalStars=0,combo=0,comboT=0,maxCombo=0,shake=0,toast="",toastT=0,achievementData={kills:0,dashes:0,bosses:0,maxCombo:0,shieldKills:0,slamKills:0,bomberKills:0,completedLevels:[],noDamageLevels:[],unlocked:[]},achievementRunNew=0,levelDamaged=false,levelTime=0,clearRecorded=false,progress={bestTimes:{},sRanks:0,clears:0};
+let dpr=1,scale=1,offX=0,offY=0,screen="menu",difficulty="normal",maxHp=5,level=1,world=null,cam=0,last=0,muted=false;
+let keys=new Set(),touch=new Set(),pressed={},zones=[],particles=[],player=null,stars=0,hp=5,best=0,entityId=1,dashRequest=false,lastDir={l:0,r:0},lastTouch=false,skills={whirlwind:false,tripleJump:false,shield:false,slam:false},totalStars=0,combo=0,comboT=0,maxCombo=0,shake=0,toast="",toastT=0,achievementData={kills:0,dashes:0,bosses:0,maxCombo:0,shieldKills:0,slamKills:0,bomberKills:0,completedLevels:[],noDamageLevels:[],unlocked:[]},achievementRunNew=0,levelDamaged=false,levelTime=0,clearRecorded=false,moonsCollected=[],moonGotThisLevel=false,progress={bestTimes:{},sRanks:0,clears:0};
 const themes=[
  {name:"云端遗迹",sky1:"#67c9f3",sky2:"#d8f6ff",far:"#81bdd0",near:"#568d9d",ground:"#386b79",glow:"#fff3ad",accent:"#8fffe2"},
  {name:"熔岩洞窟",sky1:"#4a173b",sky2:"#f3743c",far:"#71304a",near:"#49263f",ground:"#33233d",glow:"#ffd166",accent:"#ff8154"},
@@ -48,13 +48,13 @@ const achievementDefs=[
  {id:"clear10",name:"百炼成钢",desc:"累计通关10次",condition:"累计通关10次",test:()=>progress.clears>=10}
 ];
 const levelSpecs={
- 1:{len:2820,plats:[[280,398,135,18],[485,342,140,18],[760,390,125,18],[990,325,150,18],[1260,390,150,18],[1500,330,160,18],[1790,390,145,18],[2040,335,165,18],[2320,385,145,18],[2510,320,150,18]],moving:[[650,310,110,16,65,1.2],[1660,285,105,16,85,1.0]],haz:[[600,470,86],[1125,470,108],[1710,470,105],[2185,470,95]],stars:[[345,360],[540,304],[710,270],[1030,285],[1320,350],[1570,290],[1850,350],[2120,295],[2390,345],[2580,280]],check:[[1030,445],[1940,445]],springs:[[700,462],[1600,462]],enemies:[["patrol",430,448],["fly",840,300],["shooter",1390,448],["patrol",1870,448],["fly",2260,300]]},
- 2:{len:2920,plats:[[260,385,140,18],[500,320,150,18],[790,370,125,18],[1040,305,155,18],[1320,375,150,18],[1570,315,165,18],[1860,375,145,18],[2115,305,170,18],[2400,370,140,18],[2620,310,150,18]],moving:[[690,280,108,16,80,1.4],[1740,270,108,16,90,1.2]],haz:[[390,470,100],[900,470,100],[1200,470,100],[1645,470,120],[2040,470,100],[2500,470,100]],stars:[[320,345],[560,280],[735,240],[1080,265],[1370,335],[1650,275],[1910,335],[2180,265],[2440,330],[2670,270]],check:[[980,445],[1980,445]],enemies:[["patrol",550,448],["fly",900,270],["shooter",1450,448],["bomber",1810,448],["fly",2310,280]]},
- 3:{len:3240,plats:[[290,390,135,18],[510,330,145,18],[800,380,130,18],[1060,315,150,18],[1330,380,150,18],[1580,320,165,18],[1880,380,145,18],[2110,320,170,18],[2390,390,140,18],[2700,355,150,18],[2940,325,155,18]],moving:[[680,285,110,16,75,1.4],[1750,270,115,16,90,1.2],[2500,285,105,16,60,1.6]],haz:[[420,470,100],[920,470,120],[1210,470,100],[1680,470,120],[2050,470,100],[2350,470,120],[2830,470,100]],stars:[[340,350],[555,290],[725,245],[1100,275],[1380,340],[1650,280],[1940,340],[2170,280],[2460,350],[2760,315],[3000,285]],check:[[990,445],[1940,445]],enemies:[["patrol",560,448],["fly",870,280],["shooter",1450,448],["patrol",1850,448],["fly",2180,280]]},
- 4:{len:3060,plats:[[250,400,140,18],[480,335,145,18],[750,390,130,18],[1010,320,150,18],[1280,385,150,18],[1530,315,160,18],[1810,375,145,18],[2070,305,170,18],[2340,380,150,18],[2610,325,160,18],[2870,365,120,18]],moving:[[650,285,110,16,70,1.3],[1690,260,110,16,90,1.15],[2470,265,105,16,70,1.5]],haz:[[410,470,95],[890,470,110],[1165,470,100],[1640,470,125],[2010,470,105],[2280,470,115],[2760,470,90]],stars:[[310,360],[535,295],[700,240],[1060,270],[1340,335],[1610,270],[1880,330],[2150,260],[2420,340],[2680,285],[2920,315]],check:[[960,445],[1960,445]],springs:[[640,462],[2180,462]],enemies:[["charger",520,448],["fly",850,270],["shooter",1420,448],["bomber",2480,448],["fly",2240,260],["shooter",2710,448]],winds:[[970,300,150,180,0,-1450]]},
- 5:{len:3260,plats:[[250,380,145,18],[500,315,150,18],[780,370,130,18],[1030,300,160,18],[1300,365,150,18],[1550,295,165,18],[1840,365,145,18],[2080,290,170,18],[2340,360,150,18],[2580,300,155,18],[2860,350,150,18],[3070,315,110,18]],moving:[[650,265,110,16,85,1.4],[1710,245,110,16,100,1.3],[2460,235,110,16,75,1.7]],haz:[[410,470,105],[900,470,110],[1210,470,100],[1660,470,125],[2020,470,110],[2280,470,110],[2750,470,100],[3010,470,80]],stars:[[320,340],[555,275],[720,220],[1080,255],[1360,320],[1620,250],[1910,320],[2160,245],[2420,315],[2670,255],[2940,305],[3120,270]],check:[[970,445],[1990,445],[2670,445]],enemies:[["charger",540,448],["fly",860,250],["shooter",1430,448],["shield",1880,448],["fly",2200,240],["shooter",2520,448],["patrol",3000,448]]},
- 6:{len:3400,plats:[[240,390,135,18],[470,320,145,18],[740,375,130,18],[990,300,155,18],[1260,365,145,18],[1500,285,165,18],[1780,350,145,18],[2020,275,170,18],[2290,350,145,18],[2520,285,160,18],[2780,345,150,18],[3020,280,150,18],[3230,350,110,18]],moving:[[630,285,105,16,75,1.5],[1660,235,110,16,95,1.35],[2440,225,110,16,80,1.6],[2960,215,100,16,65,1.7]],haz:[[385,470,90],[875,470,105],[1155,470,95],[1605,470,115],[1945,470,105],[2240,470,110],[2700,470,105],[2980,470,90],[3160,470,65]],stars:[[320,345],[525,270],[700,235],[1045,250],[1320,320],[1575,245],[1850,305],[2100,235],[2360,305],[2590,245],[2860,300],[3290,315]],check:[[950,445],[1950,445],[2790,445]],springs:[[620,462],[1360,462],[2160,462],[2920,462]],enemies:[["charger",540,448],["fly",820,250],["shooter",1350,448],["shield",1830,448],["fly",2160,230],["shooter",2450,448],["charger",2860,448],["bomber",3080,448]]},
- 7:{len:3600,plats:[[260,390,140,18],[500,325,145,18],[780,375,130,18],[1030,300,155,18],[1320,365,150,18],[1580,295,165,18],[1870,360,145,18],[2130,285,170,18],[2420,350,150,18],[2680,280,165,18],[2960,340,150,18],[3200,275,170,18],[3420,350,110,18]],moving:[[680,275,110,16,80,1.4],[1710,230,115,16,95,1.3],[2510,220,110,16,75,1.6]],haz:[[405,470,90],[890,470,100],[1170,470,95],[1645,470,110],[1980,470,100],[2290,470,110],[2760,470,100],[3045,470,90],[3310,470,70]],stars:[[320,345],[555,280],[720,235],[1080,260],[1360,325],[1635,245],[1940,315],[2195,235],[2480,305],[2750,235],[3015,295],[3300,240]],check:[[960,445],[1980,445],[2860,445]],springs:[[640,462],[2370,462]],enemies:[["bomber",600,448],["fly",850,260],["shooter",1190,448],["charger",1510,448],["shield",1870,448],["fly",2220,230],["bomber",2600,448],["charger",3150,448]],winds:[[760,315,220,165,620,0],[1450,180,180,300,0,-1750],[2240,300,210,180,-520,-300]]}
+ 1:{len:2820,moon:[1635,268],plats:[[280,398,135,18],[485,342,140,18],[760,390,125,18],[990,325,150,18],[1260,390,150,18],[1500,330,160,18],[1790,390,145,18],[2040,335,165,18],[2320,385,145,18],[2510,320,150,18]],moving:[[650,310,110,16,65,1.2],[1660,285,105,16,85,1.0]],haz:[[600,470,86],[1125,470,108],[1710,470,105],[2185,470,95]],stars:[[345,360],[540,304],[710,270],[1030,285],[1320,350],[1570,290],[1850,350],[2120,295],[2390,345],[2580,280]],check:[[1030,445],[1940,445]],springs:[[700,462],[1600,462]],enemies:[["patrol",430,448],["fly",840,300],["shooter",1390,448],["patrol",1870,448],["fly",2260,300]]},
+ 2:{len:2920,moon:[2252,243],plats:[[260,385,140,18],[500,320,150,18],[790,370,125,18],[1040,305,155,18],[1320,375,150,18],[1570,315,165,18],[1860,375,145,18],[2115,305,170,18],[2400,370,140,18],[2620,310,150,18]],moving:[[690,280,108,16,80,1.4],[1740,270,108,16,90,1.2]],haz:[[390,470,100],[900,470,100],[1200,470,100],[1645,470,120],[2040,470,100],[2500,470,100]],stars:[[320,345],[560,280],[735,240],[1080,265],[1370,335],[1650,275],[1910,335],[2180,265],[2440,330],[2670,270]],check:[[980,445],[1980,445]],portals:[[1060,469,1370,469]],enemies:[["patrol",550,448],["fly",900,270],["shooter",1450,448],["bomber",1810,448],["fly",2310,280]]},
+ 3:{len:3240,moon:[1180,253],plats:[[290,390,135,18],[510,330,145,18],[800,380,130,18],[1060,315,150,18],[1330,380,150,18],[1580,320,165,18],[1880,380,145,18],[2110,320,170,18],[2390,390,140,18],[2700,355,150,18],[2940,325,155,18]],moving:[[680,285,110,16,75,1.4],[1750,270,115,16,90,1.2],[2500,285,105,16,60,1.6]],haz:[[420,470,100],[920,470,120],[1210,470,100],[1680,470,120],[2050,470,100],[2350,470,120],[2830,470,100]],stars:[[340,350],[555,290],[725,245],[1100,275],[1380,340],[1650,280],[1940,340],[2170,280],[2460,350],[2760,315],[3000,285]],check:[[990,445],[1940,445]],enemies:[["patrol",560,448],["fly",870,280],["shooter",1450,448],["patrol",1850,448],["fly",2180,280]]},
+ 4:{len:3060,moon:[1130,258],plats:[[250,400,140,18],[480,335,145,18],[750,390,130,18],[1010,320,150,18],[1280,385,150,18],[1530,315,160,18],[1810,375,145,18],[2070,305,170,18],[2340,380,150,18],[2610,325,160,18],[2870,365,120,18]],moving:[[650,285,110,16,70,1.3],[1690,260,110,16,90,1.15],[2470,265,105,16,70,1.5]],haz:[[410,470,95],[890,470,110],[1165,470,100],[1640,470,125],[2010,470,105],[2280,470,115],[2760,470,90]],stars:[[310,360],[535,295],[700,240],[1060,270],[1340,335],[1610,270],[1880,330],[2150,260],[2420,340],[2680,285],[2920,315]],check:[[960,445],[1960,445]],springs:[[640,462],[2180,462]],enemies:[["charger",520,448],["fly",850,270],["shooter",1420,448],["bomber",2480,448],["fly",2240,260],["shooter",2710,448]],winds:[[970,300,150,180,0,-1450]]},
+ 5:{len:3260,moon:[1686,233],plats:[[250,380,145,18],[500,315,150,18],[780,370,130,18],[1030,300,160,18],[1300,365,150,18],[1550,295,165,18],[1840,365,145,18],[2080,290,170,18],[2340,360,150,18],[2580,300,155,18],[2860,350,150,18],[3070,315,110,18]],moving:[[650,265,110,16,85,1.4],[1710,245,110,16,100,1.3],[2460,235,110,16,75,1.7]],haz:[[410,470,105],[900,470,110],[1210,470,100],[1660,470,125],[2020,470,110],[2280,470,110],[2750,470,100],[3010,470,80]],stars:[[320,340],[555,275],[720,220],[1080,255],[1360,320],[1620,250],[1910,320],[2160,245],[2420,315],[2670,255],[2940,305],[3120,270]],check:[[970,445],[1990,445],[2670,445]],portals:[[1360,469,1620,274]],enemies:[["charger",540,448],["fly",860,250],["shooter",1430,448],["shield",1880,448],["fly",2200,240],["shooter",2520,448],["patrol",3000,448]]},
+ 6:{len:3400,moon:[2158,213],plats:[[240,390,135,18],[470,320,145,18],[740,375,130,18],[990,300,155,18],[1260,365,145,18],[1500,285,165,18],[1780,350,145,18],[2020,275,170,18],[2290,350,145,18],[2520,285,160,18],[2780,345,150,18],[3020,280,150,18],[3230,350,110,18]],moving:[[630,285,105,16,75,1.5],[1660,235,110,16,95,1.35],[2440,225,110,16,80,1.6],[2960,215,100,16,65,1.7]],haz:[[385,470,90],[875,470,105],[1155,470,95],[1605,470,115],[1945,470,105],[2240,470,110],[2700,470,105],[2980,470,90],[3160,470,65]],stars:[[320,345],[525,270],[700,235],[1045,250],[1320,320],[1575,245],[1850,305],[2100,235],[2360,305],[2590,245],[2860,300],[3290,315]],check:[[950,445],[1950,445],[2790,445]],portals:[[1460,469,2080,254]],springs:[[620,462],[1360,462],[2160,462],[2920,462]],enemies:[["charger",540,448],["fly",820,250],["shooter",1350,448],["shield",1830,448],["fly",2160,230],["shooter",2450,448],["charger",2860,448],["bomber",3080,448]]},
+ 7:{len:3600,moon:[2812,218],plats:[[260,390,140,18],[500,325,145,18],[780,375,130,18],[1030,300,155,18],[1320,365,150,18],[1580,295,165,18],[1870,360,145,18],[2130,285,170,18],[2420,350,150,18],[2680,280,165,18],[2960,340,150,18],[3200,275,170,18],[3420,350,110,18]],moving:[[680,275,110,16,80,1.4],[1710,230,115,16,95,1.3],[2510,220,110,16,75,1.6]],haz:[[405,470,90],[890,470,100],[1170,470,95],[1645,470,110],[1980,470,100],[2290,470,110],[2760,470,100],[3045,470,90],[3310,470,70]],stars:[[320,345],[555,280],[720,235],[1080,260],[1360,325],[1635,245],[1940,315],[2195,235],[2480,305],[2750,235],[3015,295],[3300,240]],check:[[960,445],[1980,445],[2860,445]],portals:[[2500,329,2750,259]],springs:[[640,462],[2370,462]],enemies:[["bomber",600,448],["fly",850,260],["shooter",1190,448],["charger",1510,448],["shield",1870,448],["fly",2220,230],["bomber",2600,448],["charger",3150,448]],winds:[[760,315,220,165,620,0],[1450,180,180,300,0,-1750],[2240,300,210,180,-520,-300]]}
 };
 function resize(){dpr=Math.min(window.devicePixelRatio||1,2);canvas.width=Math.max(1,Math.round(innerWidth*dpr));canvas.height=Math.max(1,Math.round(innerHeight*dpr));scale=Math.min(innerWidth/W,innerHeight/H);offX=(innerWidth-W*scale)/2;offY=(innerHeight-H*scale)/2}
 addEventListener("resize",resize);resize();
@@ -78,11 +78,18 @@ function rnd(a,b){return a+Math.random()*(b-a)}
 function rounded(x,y,w,h,r,fill,stroke){ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.stroke()}}
 function emit(x,y,n,color,spd=150){for(let i=0;i<n;i++){let a=rnd(0,Math.PI*2),v=rnd(spd*.25,spd);particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-35,life:rnd(.25,.65),max:.65,color,size:rnd(2,5)})}}
 function getBest(){try{return +(localStorage.getItem("skyboundBest")||0)}catch(_){return 0}}
+function diffName(){return difficulty==="easy"?"简单":difficulty==="hard"?"困难":"普通"}
+function applyDifficulty(){if(!["easy","normal","hard"].includes(difficulty))difficulty="normal";maxHp=difficulty==="easy"?6:difficulty==="hard"?4:5}
+function saveDifficulty(){applyDifficulty();try{localStorage.setItem("skyboundDifficulty",difficulty)}catch(_){}}
+function loadDifficulty(){try{let d=localStorage.getItem("skyboundDifficulty");difficulty=["easy","normal","hard"].includes(d)?d:"normal"}catch(_){difficulty="normal"}applyDifficulty();saveDifficulty()}
 function saveBest(){if(stars>best){best=stars;try{localStorage.setItem("skyboundBest",String(best))}catch(_){}}}
 function saveSkills(){try{localStorage.setItem("skyboundSkills",JSON.stringify(skills));localStorage.setItem("skyboundStarTotal",String(totalStars))}catch(_){}}
 function loadSkills(){try{let x=JSON.parse(localStorage.getItem("skyboundSkills")||"{}");skills={whirlwind:!!x.whirlwind,tripleJump:!!x.tripleJump,shield:!!x.shield,slam:!!x.slam};totalStars=+(localStorage.getItem("skyboundStarTotal")||0)}catch(_){}if(totalStars>=30)skills.shield=true}
 function saveAchievements(){try{localStorage.setItem("skyboundAchievements",JSON.stringify(achievementData))}catch(_){}}
 function saveProgress(){try{localStorage.setItem("skyboundProgress",JSON.stringify(progress))}catch(_){}}
+function cleanMoons(a){return Array.isArray(a)?[...new Set(a.filter(n=>Number.isInteger(n)&&n>=1&&n<=7))]:[]}
+function saveMoons(){moonsCollected=cleanMoons(moonsCollected);try{localStorage.setItem("skyboundMoons",JSON.stringify(moonsCollected))}catch(_){}}
+function loadMoons(){moonsCollected=[];try{moonsCollected=cleanMoons(JSON.parse(localStorage.getItem("skyboundMoons")||"[]"))}catch(_){}}
 function loadProgress(){
  progress={bestTimes:{},sRanks:0,clears:0};
  try{
@@ -128,17 +135,21 @@ function recordLevelClear(){
  saveAchievements();checkAchievements()
 }
 function rating(){let ratio=world&&world.items.length?world.items.filter(it=>it.got).length/world.items.length:0;return (ratio>=.8&&!levelDamaged||maxCombo>=5)?"S":ratio>=.5?"A":"B"}
-loadSkills();loadProgress();loadAchievements();checkAchievements();best=getBest();
-function makeEnemy(type,x,y){let health=type==="shield"?4:type==="shooter"||type==="charger"?3:2;return{id:entityId++,type,x,y,baseY:y,vx:type==="patrol"?65:type==="charger"?45:type==="bomber"?55:0,vy:0,w:type==="fly"?34:38,h:type==="fly"?28:38,hp:health,max:health,flash:0,shot:rnd(1,2),phase:rnd(0,6),state:"patrol",timer:0,dir:1,alive:true}}
+loadDifficulty();loadSkills();loadProgress();loadMoons();loadAchievements();checkAchievements();best=getBest();
+function makeEnemy(type,x,y){let health=type==="shield"?4:type==="shooter"||type==="charger"?3:2;if(difficulty==="easy")health=Math.max(1,health-1);else if(difficulty==="hard")health++;return{id:entityId++,type,x,y,baseY:y,vx:type==="patrol"?65:type==="charger"?45:type==="bomber"?55:0,vy:0,w:type==="fly"?34:38,h:type==="fly"?28:38,hp:health,max:health,flash:0,shot:rnd(1,2),phase:rnd(0,6),state:"patrol",timer:0,dir:1,alive:true}}
+function bossHealth(base){return difficulty==="easy"?Math.floor(base*.75):difficulty==="hard"?Math.floor(base*1.25):base}
 function beginLevel(n,fresh=true){
- level=Math.max(1,Math.min(7,n));levelTime=0;clearRecorded=false;if(fresh){stars=0;hp=5;achievementRunNew=0}levelDamaged=false;combo=0;comboT=0;maxCombo=0;shake=0;
- const s=levelSpecs[level];world={len:s.len,platforms:s.plats.map(a=>({x:a[0],y:a[1],w:a[2],h:a[3]})),moving:s.moving.map(a=>({x:a[0],y:a[1],bx:a[0],by:a[1],w:a[2],h:a[3],amp:a[4],speed:a[5],t:rnd(0,6)})),hazards:s.haz.map(a=>({x:a[0],y:a[1],w:a[2],h:24})),winds:(s.winds||[]).map(a=>({x:a[0],y:a[1],w:a[2],h:a[3],fx:a[4],fy:a[5],phase:rnd(0,6)})),springs:(s.springs||[]).map(a=>({x:a[0],y:a[1],w:44,h:28,t:0})),items:s.stars.map(a=>({x:a[0],y:a[1],got:false,phase:rnd(0,6)})),checkpoints:s.check.map((a,i)=>({x:a[0],y:a[1],active:i===0&&false})),enemies:s.enemies.map(a=>makeEnemy(a[0],a[1],a[2])),bullets:[],drops:[],door:{x:s.len-90,y:405,w:54,h:85},checkpoint:{x:70,y:420},boss:(level===3||level===5)?{x:level===5?2760:2600,y:level===5?360:385,w:86,h:100,hp:level===5?42:24,max:level===5?42:24,flash:0,active:false,clock:0,shot:level===5?.95:1.3,summon:level===5?3.5:5,summonCount:0,charge:0,chargeTime:0,phase:1,dead:false,fast:level===5,trigger:level===5?2320:2180,minX:level===5?2420:2240}:null,bossBullets:[],bossDefeated:false};
- player={x:70,y:420,w:30,h:42,vx:0,vy:0,facing:1,onGround:false,jumps:0,coyote:0,jumpBuffer:0,slamming:false,dash:0,dashCd:0,attack:0,attackCd:0,attackHit:new Set(),inv:0,hitCd:0,anim:0,shieldUsed:false};
+ level=Math.max(1,Math.min(7,n));levelTime=0;clearRecorded=false;moonGotThisLevel=false;if(fresh){stars=0;hp=maxHp;achievementRunNew=0}else hp=Math.min(maxHp,hp);levelDamaged=false;combo=0;comboT=0;maxCombo=0;shake=0;
+ const s=levelSpecs[level];world={len:s.len,platforms:s.plats.map(a=>({x:a[0],y:a[1],w:a[2],h:a[3]})),moving:s.moving.map(a=>({x:a[0],y:a[1],bx:a[0],by:a[1],w:a[2],h:a[3],amp:a[4],speed:a[5],t:rnd(0,6)})),hazards:s.haz.map(a=>({x:a[0],y:a[1],w:a[2],h:24})),winds:(s.winds||[]).map(a=>({x:a[0],y:a[1],w:a[2],h:a[3],fx:a[4],fy:a[5],phase:rnd(0,6)})),springs:(s.springs||[]).map(a=>({x:a[0],y:a[1],w:44,h:28,t:0})),items:s.stars.map(a=>({x:a[0],y:a[1],got:false,phase:rnd(0,6)})),checkpoints:s.check.map((a,i)=>({x:a[0],y:a[1],active:i===0&&false})),enemies:s.enemies.map(a=>makeEnemy(a[0],a[1],a[2])),bullets:[],drops:[],door:{x:s.len-90,y:405,w:54,h:85},checkpoint:{x:70,y:420},boss:(level===3||level===5)?{x:level===5?2760:2600,y:level===5?360:385,w:86,h:100,hp:bossHealth(level===5?42:24),max:bossHealth(level===5?42:24),flash:0,active:false,clock:0,shot:level===5?.95:1.3,summon:level===5?3.5:5,summonCount:0,charge:0,chargeTime:0,phase:1,dead:false,fast:level===5,trigger:level===5?2320:2180,minX:level===5?2420:2240}:null,bossBullets:[],bossDefeated:false};
+ world.moon={x:s.moon[0],y:s.moon[1],got:moonsCollected.includes(level),phase:0};
+ world.portals=(s.portals||[]).flatMap((a,i)=>[{x:a[0],y:a[1],pair:i*2+1,phase:0},{x:a[2],y:a[3],pair:i*2,phase:0}]);
+ player={x:70,y:420,w:30,h:42,vx:0,vy:0,facing:1,onGround:false,jumps:0,coyote:0,jumpBuffer:0,slamming:false,dash:0,dashCd:0,portalCd:0,attack:0,attackCd:0,attackHit:new Set(),inv:0,hitCd:0,anim:0,shieldUsed:false};
  cam=0;particles=[];screen="play";sound(660,.1,"triangle",.04);
 }
 function startFromMenu(n=1){beginLevel(n,true)}
 function action(a){
- if(a==="achievements")screen="achievements";
+ if(a==="difficulty"){difficulty=difficulty==="easy"?"normal":difficulty==="normal"?"hard":"easy";saveDifficulty();showToast("难度："+diffName());sound(620,.1,"triangle",.05)}
+ else if(a==="achievements")screen="achievements";
  else if(a==="start")startFromMenu(1);
  else if(a.startsWith("level"))startFromMenu(+a.slice(5));
  else if(a==="resume")screen="play";
@@ -191,7 +202,7 @@ function fire(x,y,tx,ty,speed,color="#ff8d68",size=7){
 function update(dt){
  toastT=Math.max(0,toastT-dt);shake=Math.max(0,shake-24*dt);if(screen!=="play")return;levelTime+=dt;
  comboT=Math.max(0,comboT-dt);if(comboT===0)combo=0;
- const p=player;let ax=axis();p.anim+=dt*Math.abs(p.vx)*.045;p.inv=Math.max(0,p.inv-dt);p.hitCd=Math.max(0,p.hitCd-dt);p.dashCd=Math.max(0,p.dashCd-dt);p.attackCd=Math.max(0,p.attackCd-dt);p.attack=Math.max(0,p.attack-dt);p.coyote=p.onGround?.1:Math.max(0,p.coyote-dt);p.jumpBuffer=Math.max(0,p.jumpBuffer-dt);
+ const p=player;let ax=axis();p.anim+=dt*Math.abs(p.vx)*.045;p.inv=Math.max(0,p.inv-dt);p.hitCd=Math.max(0,p.hitCd-dt);p.dashCd=Math.max(0,p.dashCd-dt);p.portalCd=Math.max(0,p.portalCd-dt);p.attackCd=Math.max(0,p.attackCd-dt);p.attack=Math.max(0,p.attack-dt);p.coyote=p.onGround?.1:Math.max(0,p.coyote-dt);p.jumpBuffer=Math.max(0,p.jumpBuffer-dt);
  if(ax)p.facing=ax;
  if(!p.slamming&&(dashRequest||((keys.has("ShiftLeft")||keys.has("ShiftRight")||keys.has("KeyK")||touch.has("dash"))&&p.dashCd<=0))){if(p.dashCd<=0){p.dash=.18;p.dashCd=.62;achievementData.dashes++;saveAchievements();checkAchievements();p.vx=(ax||p.facing)*690;p.vy=0;emit(p.x+p.w/2,p.y+p.h/2,8,"#a8f8ff",110);sound(720,.11,"sawtooth",.04)}}
  dashRequest=false;
@@ -219,11 +230,21 @@ function update(dt){
  for(const s of world.springs)if(s.t<=0&&p.vy>=0&&p.x+p.w>s.x&&p.x<s.x+s.w&&p.y+p.h>=s.y&&p.y+p.h<=s.y+s.h+4){p.y=s.y-p.h;if(p.slamming)slamImpact();p.vy=-840;p.jumps=1;p.onGround=false;p.coyote=0;p.jumpBuffer=0;s.t=.35;emit(s.x+s.w/2,s.y,18,"#ffe08a",190);sound(1040,.2,"triangle",.065)}
  if(screen!=="play")return;
  if(p.onGround)tryJump();
+ for(const g of world.portals){
+  g.phase+=dt;
+  if(p.portalCd<=0&&Math.hypot(p.x+p.w/2-g.x,p.y+p.h/2-g.y)<34){
+   let to=world.portals[g.pair];emit(g.x,g.y,18,"#b58aff",180);
+   p.x=to.x-p.w/2;p.y=to.y-p.h/2;p.portalCd=1.0;p.onGround=false;p.coyote=0;p.jumps=Math.max(1,p.jumps);
+   emit(to.x,to.y,22,"#75f2ff",200);sound(660,.18,"triangle",.055);sound(1100,.22,"sine",.04);cam=Math.max(0,Math.min(world.len-W,p.x-W*.38))
+  }
+ }
  if(p.y>H+120){damagePlayer(p.x-1);if(screen==="play")respawn()}
  if(p.onGround&&Math.abs(p.vy)<1&&Math.abs(p.vx)>200&&Math.random()<dt*14)emit(p.x+p.w/2,p.y+p.h,1,themes[level-1].glow,55);
  for(const h of world.hazards)if(overlaps(p,h)&&p.hitCd<=0){damagePlayer(h.x+h.w/2);p.hitCd=.8}
  for(const c of world.checkpoints)if(!c.active&&p.x+p.w>c.x&&p.x<c.x+25){c.active=true;world.checkpoint={x:c.x,y:420};emit(c.x+12,420,16,"#fff0a2",140);sound(850,.25,"sine",.05)}
  for(const it of world.items){it.phase+=dt;if(!it.got&&Math.hypot(p.x+p.w/2-it.x,p.y+p.h/2-it.y)<31){it.got=true;stars++;totalStars++;checkAchievements();if(totalStars>=30)unlockSkill("shield","护盾");saveSkills();saveBest();emit(it.x,it.y,16,themes[level-1].glow,180);sound(980,.12,"sine",.06);sound(1320,.17,"sine",.04)}}
+ const moon=world.moon;moon.phase+=dt;
+ if(!moon.got&&!moonGotThisLevel&&Math.hypot(p.x+p.w/2-moon.x,p.y+p.h/2-moon.y)<34){moon.got=true;moonGotThisLevel=true;if(!moonsCollected.includes(level)){moonsCollected.push(level);saveMoons()}showToast("月亮碎片 "+moonsCollected.length+"/7");emit(moon.x,moon.y,26,"#ffd66e",210);sound(1180,.2,"triangle",.065);sound(1560,.28,"sine",.045)}
  if(p.attack>0){let reach=skills.whirlwind?108:74,hitbox={x:p.facing>0?p.x+p.w-2:p.x-reach,y:p.y+3,w:reach,h:40};for(const e of world.enemies)if(e.alive&&!p.attackHit.has(e.id)&&overlaps(hitbox,e)){p.attackHit.add(e.id);hurtEnemy(e,skills.whirlwind?2:1)}
   let b=world.boss;if(b&&!b.dead&&b.active&&!p.attackHit.has(-1)&&overlaps(hitbox,b)){p.attackHit.add(-1);hurtBoss(b,skills.whirlwind?2:1)}
  }
@@ -262,7 +283,7 @@ function update(dt){
  world.enemies=world.enemies.filter(e=>e.alive||e.flash>0);
  for(const b of world.bullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;if(Math.hypot(p.x+p.w/2-b.x,p.y+p.h/2-b.y)<b.r+15){b.life=0;if(p.hitCd<=0){damagePlayer(b.x);p.hitCd=.7}}}
  world.bullets=world.bullets.filter(b=>b.life>0&&b.x>-100&&b.x<world.len+100);
- for(const d of world.drops){d.vy+=500*dt;d.y+=d.vy*dt;let ground=490;if(d.y>ground-12){d.y=ground-12;d.vy=0}if(!d.got&&Math.hypot(p.x+p.w/2-d.x,p.y+p.h/2-d.y)<28){d.got=true;hp=Math.min(5,hp+1);sound(760,.17,"sine",.05);emit(d.x,d.y,10,"#9dffb8",120)}}
+ for(const d of world.drops){d.vy+=500*dt;d.y+=d.vy*dt;let ground=490;if(d.y>ground-12){d.y=ground-12;d.vy=0}if(!d.got&&Math.hypot(p.x+p.w/2-d.x,p.y+p.h/2-d.y)<28){d.got=true;hp=Math.min(maxHp,hp+1);sound(760,.17,"sine",.05);emit(d.x,d.y,10,"#9dffb8",120)}}
  world.drops=world.drops.filter(d=>!d.got);
  if(world.boss&&!world.boss.dead){updateBoss(dt)}
  if(p.x>world.door.x-24&&(!world.boss||world.boss.dead)){if(level===1)unlockSkill("whirlwind","旋风斩");if(level===3)unlockSkill("tripleJump","三段跳");recordLevelClear();screen=level===7?"win":"clear";sound(740,.3,"triangle",.06);saveBest()}
@@ -312,11 +333,25 @@ function drawWind(w){
  }
  ctx.restore()
 }
+function drawPortal(g){
+ ctx.save();ctx.translate(g.x,g.y);ctx.globalAlpha=player.portalCd>0?.35:1;ctx.shadowBlur=22;ctx.shadowColor="#b58aff";
+ let glow=ctx.createLinearGradient(-24,-36,24,36);glow.addColorStop(0,"#b58aff");glow.addColorStop(1,"#75f2ff");
+ ctx.fillStyle="rgba(135,116,255,.22)";ctx.beginPath();ctx.ellipse(0,0,20,33,0,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle=glow;ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(0,0,23+Math.sin(g.phase*3),36,0,0,Math.PI*2);ctx.stroke();
+ ctx.strokeStyle="rgba(173,249,255,.55)";ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(0,0,15,27,0,0,Math.PI*2);ctx.stroke();
+ for(let i=0;i<8;i++){let a=g.phase*2+i*Math.PI/4;ctx.fillStyle=i%2?"#b58aff":"#75f2ff";ctx.beginPath();ctx.arc(Math.cos(a)*25,Math.sin(a)*38,2.5,0,Math.PI*2);ctx.fill()}
+ ctx.restore()
+}
+function drawMoon(m){
+ ctx.save();ctx.translate(m.x,m.y+Math.sin(m.phase*3)*5);ctx.globalAlpha=m.got?.35:1;ctx.shadowBlur=m.got?0:24;ctx.shadowColor="#ffd66e";ctx.fillStyle="#ffd66e";ctx.strokeStyle="#ffe6a0";ctx.lineWidth=2;
+ ctx.beginPath();ctx.moveTo(8,-15);ctx.bezierCurveTo(-24,-18,-24,18,8,15);ctx.bezierCurveTo(-9,10,-9,-10,8,-15);ctx.closePath();if(m.got)ctx.stroke();else ctx.fill();
+ ctx.restore()
+}
 function drawWorld(){
  ctx.save();ctx.translate(-cam+(shake?rnd(-shake,shake):0),shake?rnd(-shake,shake):0);
  // floor
  let ground=ctx.createLinearGradient(0,490,0,540);ground.addColorStop(0,themes[level-1].ground);ground.addColorStop(1,"#111a34");ctx.fillStyle=ground;ctx.fillRect(0,490,world.len,70);ctx.fillStyle=themes[level-1].accent;ctx.globalAlpha=.65;ctx.fillRect(0,490,world.len,3);ctx.globalAlpha=1;
- world.platforms.forEach(s=>drawPlatform(s));world.moving.forEach(s=>drawPlatform(s,true));world.springs.forEach(drawSpring);world.winds.forEach(drawWind);
+ world.platforms.forEach(s=>drawPlatform(s));world.moving.forEach(s=>drawPlatform(s,true));world.springs.forEach(drawSpring);world.winds.forEach(drawWind);world.portals.forEach(drawPortal);drawMoon(world.moon);
  for(const h of world.hazards){let g=ctx.createLinearGradient(h.x,h.y,h.x,h.y+h.h);g.addColorStop(0,"#fff092");g.addColorStop(.35,level===2?"#ff612e":level===4?"#c9ffff":level===5?"#b05cff":"#ff577b");g.addColorStop(1,"#742849");ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(h.x,h.y+h.h);for(let x=h.x;x<h.x+h.w;x+=17){ctx.lineTo(x+8,h.y+2+Math.sin(x*.09)*4);ctx.lineTo(x+17,h.y+h.h)}ctx.closePath();ctx.fill();ctx.shadowBlur=18;ctx.shadowColor="#ff794e";ctx.fillStyle="#ffb769";ctx.fillRect(h.x,h.y,h.w,2);ctx.shadowBlur=0}
  for(const c of world.checkpoints){ctx.fillStyle="#263654";ctx.fillRect(c.x,c.y,6,48);ctx.fillStyle=c.active?"#fff0a5":"#8999c2";ctx.beginPath();ctx.moveTo(c.x+6,c.y+3);ctx.lineTo(c.x+36,c.y+13);ctx.lineTo(c.x+6,c.y+25);ctx.closePath();ctx.fill();if(c.active){ctx.shadowBlur=16;ctx.shadowColor="#fff0a5";ctx.fillStyle="#fff0a5";ctx.fillRect(c.x+5,c.y+3,3,20);ctx.shadowBlur=0}}
  for(const it of world.items)if(!it.got){let yy=it.y+Math.sin(it.phase*3)*5;ctx.save();ctx.translate(it.x,yy);ctx.rotate(it.phase*.7);ctx.shadowBlur=22;ctx.shadowColor=themes[level-1].glow;ctx.fillStyle=themes[level-1].glow;ctx.beginPath();ctx.moveTo(0,-13);ctx.lineTo(4,-4);ctx.lineTo(13,0);ctx.lineTo(4,4);ctx.lineTo(0,13);ctx.lineTo(-4,4);ctx.lineTo(-13,0);ctx.lineTo(-4,-4);ctx.closePath();ctx.fill();ctx.restore();ctx.globalAlpha=.35;ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(it.x-3,yy-4,3,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1}
@@ -384,8 +419,10 @@ function drawMenu(){
  skillBox("旋风斩",220,302,124,skills.whirlwind,"通关第1关");skillBox("三段跳",352,302,124,skills.tripleJump,"通关第3关");skillBox("护盾",484,302,124,skills.shield,"收集"+Math.min(totalStars,30)+"/30颗星");skillBox("落地重击",616,302,124,skills.slam,"通关第5关");
  text("操作：A/D 或 ←/→ 移动　空格/W/↑ 跳跃（默认二段跳，解锁后三段跳）",480,388,13,"#e0eaff","center",500);
  text("Shift/K 冲刺（也可双击方向）　J/X 攻击　空中 S/↓+J 落地重击　P/Esc 暂停　M 静音",480,413,13,"#c7d5ef","center",500);
- text("触屏：左 / 右 / 跳 / 攻 / 冲刺",480,438,13,"#c7d5ef","center",500);
- button("成就",392,451,176,36,"achievements");text("最高收集："+best+" 星　累计："+totalStars+"　已通关 "+achievementData.completedLevels.length+"/7 关 · S评级 "+progress.sRanks+" 次",480,503,13,"#ffe6a2","center",700);
+ text("触屏：左 / 右 / 跳 / 攻 / 冲刺　传送门（靠近自动传送）",480,438,13,"#c7d5ef","center",500);
+ button("难度："+diffName(),285,451,190,36,"difficulty");button("成就",485,451,190,36,"achievements");
+ const saveLine="最高收集："+best+" 星　累计："+totalStars+"　已通关 "+achievementData.completedLevels.length+"/7 关 · S评级 "+progress.sRanks+" 次 · 月亮碎片 "+moonsCollected.length+"/7";ctx.font="700 12px system-ui,'Microsoft YaHei',sans-serif";text(saveLine,480,503,12*Math.min(1,520/Math.max(1,ctx.measureText(saveLine).width)),"#ffe6a2","center",700);
+ if(toastT>0){panel(770,28,170,36);text(toast,855,46,13,"#ffe9a8","center",800)}
 }
 function drawAchievements(){
  sky();ctx.fillStyle="rgba(5,9,26,.72)";ctx.fillRect(0,0,W,H);panel(58,22,844,496);
@@ -405,10 +442,10 @@ function drawTouchControls(){
  addTouchButton("◀",22,438,64,64,"left");addTouchButton("▶",94,438,64,64,"right");addTouchButton("跳",827,428,58,58,"jump");addTouchButton("攻",753,466,58,58,"attack");addTouchButton("冲",891,466,58,58,"dash");
 }
 function drawHud(){
- panel(18,16,260,58);text("生命",34,36,13,"#d7e6ff","left",600);
- for(let i=0;i<5;i++){ctx.fillStyle=i<hp?"#ff849c":"rgba(210,220,245,.22)";ctx.shadowBlur=i<hp?9:0;ctx.shadowColor="#ff7994";ctx.beginPath();let x=83+i*26,y=36;ctx.moveTo(x,y+8);ctx.bezierCurveTo(x-13,y-1,x-6,y-10,x,y-3);ctx.bezierCurveTo(x+7,y-10,x+14,y-1,x,y+8);ctx.fill()}ctx.shadowBlur=0;
- text("✦ "+stars,225,48,17,"#ffe99a","center",800);if(combo>=2)text("连击 x"+combo,872,86,20,"#ffe08a","center",900);
- panel(363,16,234,44);text("第 "+level+" 关 · "+themes[level-1].name,480,38,17,"#fff","center",700);
+ panel(18,16,326,58);text("生命",34,36,13,"#d7e6ff","left",600);
+ for(let i=0;i<maxHp;i++){ctx.fillStyle=i<hp?"#ff849c":"rgba(210,220,245,.22)";ctx.shadowBlur=i<hp?9:0;ctx.shadowColor="#ff7994";ctx.beginPath();let x=82+i*20,y=36;ctx.moveTo(x,y+8);ctx.bezierCurveTo(x-13,y-1,x-6,y-10,x,y-3);ctx.bezierCurveTo(x+7,y-10,x+14,y-1,x,y+8);ctx.fill()}ctx.shadowBlur=0;
+ text("✦ "+stars,225,48,17,"#ffe99a","center",800);text("☾ "+moonsCollected.length+"/7",303,48,16,"#ffe6a0","center",800);if(combo>=2)text("连击 x"+combo,872,86,20,"#ffe08a","center",900);
+ panel(363,16,234,54);text("第 "+level+" 关 · "+themes[level-1].name,480,32,17,"#fff","center",700);text("难度："+diffName(),480,53,12,"#d7e6ff","center",600);
  text("M 静音"+(muted?"：开":"：关"),930,26,11,"#e5edff","right",500);text("用时 "+fmtTime(levelTime),930,49,12,"#e5edff","right",600);
  if(world.boss&&world.boss.active&&!world.boss.dead){panel(289,70,382,48);text(level===5?"虚空裂隙主宰":"星渊守卫",480,81,13,"#e6d8ff","center",700);rounded(317,91,326,13,7,"#292446");let g=ctx.createLinearGradient(317,0,643,0);g.addColorStop(0,"#f982c7");g.addColorStop(1,"#ffcc85");rounded(317,91,326*world.boss.hp/world.boss.max,13,7,g);text("阶段 "+world.boss.phase,480,119,11,"#e3d7ff","center",500)}
 }
@@ -424,8 +461,8 @@ function render(){
  if(screen==="achievements"){drawAchievements();return}
  sky();drawWorld();drawHud();
  if(screen==="paused")drawOverlay("暂停","旅途暂歇，准备好后继续。",[["继续","resume"],["返回标题","menu"]]);
- else if(screen==="clear")drawOverlay("关卡完成！",themes[level-1].name+" · 星星碎片 "+stars+" · 评级 "+rating()+" · 最高连击 "+maxCombo+" · 新解锁成就 "+achievementRunNew+"\n用时 "+fmtTime(levelTime)+" · 最佳 "+fmtTime(progress.bestTimes[level]??levelTime),[["继续前进","next"],["返回标题","menu"]]);
- else if(screen==="win")drawOverlay("天空已被点亮！","冒险完成 · 共收集 "+stars+" 颗星星碎片 · 评级 "+rating()+" · 最高连击 "+maxCombo+" · 新解锁成就 "+achievementRunNew+"\n用时 "+fmtTime(levelTime)+" · 最佳 "+fmtTime(progress.bestTimes[level]??levelTime),[["再玩一次","again"],["返回标题","menu"]]);
+ else if(screen==="clear")drawOverlay("关卡完成！",themes[level-1].name+" · 星星碎片 "+stars+" · 评级 "+rating()+" · 最高连击 "+maxCombo+" · 新解锁成就 "+achievementRunNew+"\n用时 "+fmtTime(levelTime)+" · 最佳 "+fmtTime(progress.bestTimes[level]??levelTime)+(moonGotThisLevel?" · ☾月亮碎片":" · 未拾取月亮"),[["继续前进","next"],["返回标题","menu"]]);
+ else if(screen==="win")drawOverlay("天空已被点亮！","冒险完成 · 共收集 "+stars+" 颗星星碎片 · 评级 "+rating()+" · 最高连击 "+maxCombo+" · 新解锁成就 "+achievementRunNew+"\n用时 "+fmtTime(levelTime)+" · 最佳 "+fmtTime(progress.bestTimes[level]??levelTime)+(moonGotThisLevel?" · ☾月亮碎片":" · 未拾取月亮"),[["再玩一次","again"],["返回标题","menu"]]);
  else if(screen==="gameover")drawOverlay("旅途暂歇","在存档点重新集结，再试一次。",[["重新挑战","retry"],["返回标题","menu"]]);
  if(toastT>0)drawToast();
  if(screen==="play"&&isTouch())drawTouchControls();
@@ -434,8 +471,8 @@ function frame(t){
  let dt=Math.min(.033,Math.max(0,(t-last)/1000||0));last=t;
  update(dt);render();pressed={};requestAnimationFrame(frame)
 }
-window.__sky={state:()=>({screen,level,hp,stars,bossHp:world&&world.boss&&!world.boss.dead?world.boss.hp:0,player:player?{x:player.x,y:player.y}:null,springs:world?world.springs.length:0,winds:world?world.winds.length:0,enemies:world?world.enemies.map(e=>({type:e.type,hp:e.hp,alive:e.alive,state:e.state})):[],combo,maxCombo,levelTime:Math.floor(levelTime),progress:{clears:progress.clears,sRanks:progress.sRanks,bestTimes:{...progress.bestTimes}},skills:{...skills},achievements:achievementData.unlocked.length,achievementTotal:achievementDefs.length})};
-const params=new URLSearchParams(location.search);let requested=+params.get("level");if(requested>=1&&requested<=7)beginLevel(requested,true);else if(params.get("autostart")==="1")beginLevel(1,true);
+window.__sky={state:()=>({screen,level,hp,maxHp,difficulty,stars,moons:moonsCollected.length,moonGot:moonGotThisLevel,bossHp:world&&world.boss&&!world.boss.dead?world.boss.hp:0,player:player?{x:player.x,y:player.y}:null,springs:world?world.springs.length:0,winds:world?world.winds.length:0,portals:world?world.portals.length:0,enemies:world?world.enemies.map(e=>({type:e.type,hp:e.hp,alive:e.alive,state:e.state})):[],combo,maxCombo,levelTime:Math.floor(levelTime),progress:{clears:progress.clears,sRanks:progress.sRanks,bestTimes:{...progress.bestTimes}},skills:{...skills},achievements:achievementData.unlocked.length,achievementTotal:achievementDefs.length})};
+const params=new URLSearchParams(location.search);let requestedDifficulty=params.get("difficulty");if(["easy","normal","hard"].includes(requestedDifficulty)){difficulty=requestedDifficulty;saveDifficulty()}let requested=+params.get("level");if(requested>=1&&requested<=7)beginLevel(requested,true);else if(params.get("autostart")==="1")beginLevel(1,true);
 requestAnimationFrame(frame);
 })();
 </script>
