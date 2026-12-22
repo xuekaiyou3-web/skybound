@@ -15,7 +15,7 @@
 "use strict";
 const W=960,H=540,canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
 let dpr=1,scale=1,offX=0,offY=0,screen="menu",difficulty="normal",maxHp=5,level=1,world=null,cam=0,last=0,muted=false;
-let keys=new Set(),touch=new Set(),pressed={},zones=[],particles=[],player=null,stars=0,hp=5,best=0,entityId=1,dashRequest=false,lastDir={l:0,r:0},lastTouch=false,skills={whirlwind:false,tripleJump:false,shield:false,slam:false},totalStars=0,combo=0,comboT=0,maxCombo=0,shake=0,toast="",toastT=0,achievementData={kills:0,dashes:0,bosses:0,maxCombo:0,shieldKills:0,slamKills:0,bomberKills:0,completedLevels:[],noDamageLevels:[],unlocked:[]},achievementRunNew=0,levelDamaged=false,levelTime=0,clearRecorded=false,moonsCollected=[],moonGotThisLevel=false,progress={bestTimes:{},sRanks:0,clears:0};
+let keys=new Set(),touch=new Set(),touchPointers=new Map(),pressed={},zones=[],particles=[],player=null,stars=0,hp=5,best=0,entityId=1,dashRequest=false,lastDir={l:0,r:0},lastTouch=false,skills={whirlwind:false,tripleJump:false,shield:false,slam:false},totalStars=0,combo=0,comboT=0,maxCombo=0,shake=0,toast="",toastT=0,achievementData={kills:0,dashes:0,bosses:0,maxCombo:0,shieldKills:0,slamKills:0,bomberKills:0,completedLevels:[],noDamageLevels:[],unlocked:[]},achievementRunNew=0,levelDamaged=false,levelTime=0,clearRecorded=false,moonsCollected=[],moonGotThisLevel=false,progress={bestTimes:{},sRanks:0,clears:0};
 const themes=[
  {name:"云端遗迹",sky1:"#67c9f3",sky2:"#d8f6ff",far:"#81bdd0",near:"#568d9d",ground:"#386b79",glow:"#fff3ad",accent:"#8fffe2"},
  {name:"熔岩洞窟",sky1:"#4a173b",sky2:"#f3743c",far:"#71304a",near:"#49263f",ground:"#33233d",glow:"#ffd166",accent:"#ff8154"},
@@ -70,6 +70,7 @@ addEventListener("keydown",e=>{
  if((c==="KeyP"||c==="Escape")&&(screen==="play"||screen==="paused")){screen=screen==="play"?"paused":"play";sound(330,.07)}
 },{passive:false});
 addEventListener("keyup",e=>keys.delete(keyName(e)));
+addEventListener("blur",()=>{keys.clear();touch.clear();touchPointers.clear();pressed={};dashRequest=false});
 function sound(freq=440,dur=.1,type="sine",vol=.06){
  if(muted)return;
  try{let A=window.AudioContext||window.webkitAudioContext;if(!A)return;let ac=sound.ac||(sound.ac=new A());if(ac.state==="suspended")ac.resume();let o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.setValueAtTime(freq,t);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+dur)}catch(_){}
@@ -160,9 +161,13 @@ function action(a){
 }
 function pointerDown(e){
  lastTouch=e.pointerType==="touch";let p=mapPointer(e);
- for(let i=zones.length-1;i>=0;i--){let z=zones[i];if(p.x>=z.x&&p.x<=z.x+z.w&&p.y>=z.y&&p.y<=z.y+z.h){if(z.touch){touch.add(z.touch);if(z.touch==="jump")pressed.Space=true;if(z.touch==="attack")pressed.KeyJ=true;if(z.touch==="dash")dashRequest=true;try{canvas.setPointerCapture(e.pointerId)}catch(_){}return}if(z.action){action(z.action);return}}}
+ for(let i=zones.length-1;i>=0;i--){let z=zones[i];if(p.x>=z.x&&p.x<=z.x+z.w&&p.y>=z.y&&p.y<=z.y+z.h){if(z.touch){touchPointers.set(e.pointerId,z.touch);touch.add(z.touch);if(z.touch==="jump")pressed.Space=true;if(z.touch==="attack")pressed.KeyJ=true;if(z.touch==="dash")dashRequest=true;try{canvas.setPointerCapture(e.pointerId)}catch(_){}return}if(z.action){action(z.action);return}}}
 }
-function pointerUp(e){for(const a of ["left","right","jump","attack","dash"])touch.delete(a)}
+function pointerUp(e){
+ const released=touchPointers.get(e.pointerId);
+ touchPointers.delete(e.pointerId);
+ if(released&&![...touchPointers.values()].includes(released))touch.delete(released);
+}
 canvas.addEventListener("pointerdown",pointerDown);canvas.addEventListener("pointerup",pointerUp);canvas.addEventListener("pointercancel",pointerUp);canvas.addEventListener("contextmenu",e=>e.preventDefault());
 function overlaps(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
 function solidPlatforms(){return [{x:0,y:490,w:world.len,h:100},...world.platforms,...world.moving]}
@@ -214,7 +219,7 @@ function update(dt){
   if(skills.slam&&!p.onGround&&(keys.has("KeyS")||keys.has("ArrowDown"))){p.slamming=true;p.dash=0;p.attack=0;p.attackCd=.34;p.coyote=0;p.vx=0;p.vy=980;sound(145,.15,"sawtooth",.045)}
   else{p.attack=.23;p.attackCd=.34;p.attackHit=new Set();sound(300,.09,"sawtooth",.04);emit(p.x+p.w/2+p.facing*22,p.y+21,5,"#aefbff",100)}
  }
- for(const m of world.moving){m.t+=dt;m.x=m.bx+Math.sin(m.t*m.speed)*m.amp;m.y=m.by+Math.sin(m.t*m.speed*.7)*12}
+ for(const m of world.moving){m.px=m.x;m.t+=dt;m.x=m.bx+Math.sin(m.t*m.speed)*m.amp;m.y=m.by+Math.sin(m.t*m.speed*.7)*12}
  for(const s of world.springs)s.t=Math.max(0,s.t-dt);
  let cx=p.x+p.w/2,cy=p.y+p.h/2;
  for(const w of world.winds){w.phase+=dt;if(!(p.dash>0||p.slamming)&&cx>=w.x&&cx<=w.x+w.w&&cy>=w.y&&cy<=w.y+w.h){p.vx+=w.fx*dt;p.vy+=w.fy*dt;p.vy=Math.max(-560,p.vy);p.vx=Math.max(-760,Math.min(760,p.vx));if(w.fy<0&&p.vy<0)p.jumps=Math.max(p.jumps,1);if(Math.random()<dt*1.4){let d=Math.hypot(w.fx,w.fy)||1;particles.push({x:cx,y:cy,vx:w.fx/d*150+rnd(-20,20),vy:w.fy/d*150+rnd(-20,20),life:.32,max:.32,color:"#d8fff7",size:16,line:true})}}}
@@ -223,7 +228,7 @@ function update(dt){
  for(const s of solids)if(overlaps(p,s)){if(p.vx>0)p.x=s.x-p.w;else if(p.vx<0)p.x=s.x+s.w;p.vx=0}
  p.y+=p.vy*dt;p.onGround=false;
  for(const s of solids)if(p.x<s.x+s.w&&p.x+p.w>s.x){
-  if(p.vy>=0&&oldY+p.h<=s.y+16&&p.y+p.h>=s.y){p.y=s.y-p.h;p.vy=0;p.onGround=true;p.jumps=0;if(s===world.moving.find(m=>m===s))p.x+=s.x-(s.px??s.x)}
+  if(p.vy>=0&&oldY+p.h<=s.y+16&&p.y+p.h>=s.y){p.y=s.y-p.h;p.vy=0;p.onGround=true;p.jumps=0;if(world.moving.includes(s))p.x+=s.x-(s.px??s.x)}
   else if(p.vy<0&&overlaps(p,s)&&oldY>=s.y+s.h-4){p.y=s.y+s.h;p.vy=60}
  }
  if(p.onGround){p.coyote=.1;if(p.slamming)slamImpact()}
@@ -299,7 +304,7 @@ function updateBoss(dt){
  if(b.charge>0){b.charge-=dt;b.x+=b.chargeDir*520*dt;if(b.x<b.minX||b.x>world.door.x-130){b.x=Math.max(b.minX,Math.min(world.door.x-130,b.x));b.charge=0}}
  else {b.x+=(Math.sign((p.x-b.x))*((phase===1)?35:20))*dt;b.x=Math.max(b.minX,Math.min(world.door.x-130,b.x));}
  b.shot-=dt;
- if(b.shot<=0){let n=phase===3?5:phase===2?3:1;for(let i=0;i<n;i++){let a=phase===3?(-.7+i*.35):Math.atan2(p.y+15-(b.y+48),p.x-(b.x+40));let base=phase===3?Math.atan2(p.y-(b.y+48),p.x-(b.x+40)):a;world.bossBullets.push({x:b.x+b.w/2,y:b.y+48,vx:Math.cos(base+a)*300,vy:Math.sin(base+a)*300,r:8,life:4,color:phase===3?"#ec9bff":"#ff9e86"})}b.shot=phase===3?(b.fast?.52:.78):phase===2?(b.fast?.9:1.2):(b.fast?1.2:1.65);sound(phase===3?260:200,.08,"square",.025)}
+ if(b.shot<=0){let n=phase===3?5:phase===2?3:1,aim=Math.atan2(p.y+15-(b.y+48),p.x+p.w/2-(b.x+b.w/2));for(let i=0;i<n;i++){let spread=phase===3?(-.7+i*.35):phase===2?((i-1)*.25):0;let ang=aim+spread;world.bossBullets.push({x:b.x+b.w/2,y:b.y+48,vx:Math.cos(ang)*300,vy:Math.sin(ang)*300,r:8,life:4,color:phase===3?"#ec9bff":"#ff9e86"})}b.shot=phase===3?(b.fast?.52:.78):phase===2?(b.fast?.9:1.2):(b.fast?1.2:1.65);sound(phase===3?260:200,.08,"square",.025)}
  if(phase>=2){b.summon-=dt;if(b.summon<=0){if(world.enemies.filter(e=>e.alive).length<6)world.enemies.push(makeEnemy(phase===3?(b.summonCount++%2?"charger":"patrol"):"patrol",b.x-80,448));b.summon=b.fast?(phase===3?3.2:4.8):(phase===3?5:7);emit(b.x,b.y+60,12,"#be9aff",120)}}
  if(phase===1&&b.clock>2.1&&b.charge<=0){b.charge=.72;b.chargeDir=p.x<b.x?-1:1;b.clock=0;sound(140,.2,"sawtooth",.04)}
  if(overlaps(p,b)&&p.hitCd<=0){damagePlayer(b.x+b.w/2);p.hitCd=.9}
