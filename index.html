@@ -62,15 +62,17 @@ function mapPointer(e){const r=canvas.getBoundingClientRect();return{x:(e.client
 const isTouch=()=>lastTouch||("ontouchstart"in window)||(navigator.maxTouchPoints>0);
 function keyName(e){return e.code}
 function axis(){let l=keys.has("ArrowLeft")||keys.has("KeyA")||touch.has("left"),r=keys.has("ArrowRight")||keys.has("KeyD")||touch.has("right");return (r?1:0)-(l?1:0)}
+function clearInputs(){keys.clear();touch.clear();touchPointers.clear();pressed={};dashRequest=false}
 addEventListener("keydown",e=>{
  const c=keyName(e);if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Space"].includes(c))e.preventDefault();
  if(!keys.has(c)){pressed[c]=true;if(c==="ArrowLeft"||c==="KeyA"){let t=performance.now();if(t-lastDir.l<280)dashRequest=true;lastDir.l=t}if(c==="ArrowRight"||c==="KeyD"){let t=performance.now();if(t-lastDir.r<280)dashRequest=true;lastDir.r=t}}
  keys.add(c);
  if(c==="KeyM"){muted=!muted;sound(520,.07,"sine",.035)}
- if((c==="KeyP"||c==="Escape")&&(screen==="play"||screen==="paused")){screen=screen==="play"?"paused":"play";sound(330,.07)}
+ if((c==="KeyP"||c==="Escape")&&(screen==="play"||screen==="paused")){screen=screen==="play"?"paused":"play";if(screen==="paused")clearInputs();sound(330,.07)}
 },{passive:false});
 addEventListener("keyup",e=>keys.delete(keyName(e)));
-addEventListener("blur",()=>{keys.clear();touch.clear();touchPointers.clear();pressed={};dashRequest=false});
+addEventListener("blur",clearInputs);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)clearInputs()});
 function sound(freq=440,dur=.1,type="sine",vol=.06){
  if(muted)return;
  try{let A=window.AudioContext||window.webkitAudioContext;if(!A)return;let ac=sound.ac||(sound.ac=new A());if(ac.state==="suspended")ac.resume();let o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.setValueAtTime(freq,t);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+dur)}catch(_){}
@@ -250,7 +252,7 @@ function update(dt){
  for(const it of world.items){it.phase+=dt;if(!it.got&&Math.hypot(p.x+p.w/2-it.x,p.y+p.h/2-it.y)<31){it.got=true;stars++;totalStars++;checkAchievements();if(totalStars>=30)unlockSkill("shield","护盾");saveSkills();saveBest();emit(it.x,it.y,16,themes[level-1].glow,180);sound(980,.12,"sine",.06);sound(1320,.17,"sine",.04)}}
  const moon=world.moon;moon.phase+=dt;
  if(!moon.got&&!moonGotThisLevel&&Math.hypot(p.x+p.w/2-moon.x,p.y+p.h/2-moon.y)<34){moon.got=true;moonGotThisLevel=true;if(!moonsCollected.includes(level)){moonsCollected.push(level);saveMoons()}showToast("月亮碎片 "+moonsCollected.length+"/7");emit(moon.x,moon.y,26,"#ffd66e",210);sound(1180,.2,"triangle",.065);sound(1560,.28,"sine",.045)}
- if(p.attack>0){let reach=skills.whirlwind?108:74,hitbox={x:p.facing>0?p.x+p.w-2:p.x-reach,y:p.y+3,w:reach,h:40};for(const e of world.enemies)if(e.alive&&!p.attackHit.has(e.id)&&overlaps(hitbox,e)){p.attackHit.add(e.id);hurtEnemy(e,skills.whirlwind?2:1)}
+ if(p.attack>0){let hitbox=skills.whirlwind?{x:p.x+p.w/2-60,y:p.y-6,w:120,h:54}:{x:p.facing>0?p.x+p.w-2:p.x-74,y:p.y+3,w:74,h:40};for(const e of world.enemies)if(e.alive&&!p.attackHit.has(e.id)&&overlaps(hitbox,e)){p.attackHit.add(e.id);hurtEnemy(e,skills.whirlwind?2:1)}
   let b=world.boss;if(b&&!b.dead&&b.active&&!p.attackHit.has(-1)&&overlaps(hitbox,b)){p.attackHit.add(-1);hurtBoss(b,skills.whirlwind?2:1)}
  }
  if(screen!=="play")return;
@@ -447,8 +449,9 @@ function drawTouchControls(){
  addTouchButton("◀",22,438,64,64,"left");addTouchButton("▶",94,438,64,64,"right");addTouchButton("跳",827,428,58,58,"jump");addTouchButton("攻",753,466,58,58,"attack");addTouchButton("冲",891,466,58,58,"dash");
 }
 function drawHud(){
- panel(18,16,326,58);text("生命",34,36,13,"#d7e6ff","left",600);
+ panel(18,16,326,64);text("生命",34,36,13,"#d7e6ff","left",600);
  for(let i=0;i<maxHp;i++){ctx.fillStyle=i<hp?"#ff849c":"rgba(210,220,245,.22)";ctx.shadowBlur=i<hp?9:0;ctx.shadowColor="#ff7994";ctx.beginPath();let x=82+i*20,y=36;ctx.moveTo(x,y+8);ctx.bezierCurveTo(x-13,y-1,x-6,y-10,x,y-3);ctx.bezierCurveTo(x+7,y-10,x+14,y-1,x,y+8);ctx.fill()}ctx.shadowBlur=0;
+ if(player){let dashReady=1-Math.min(1,player.dashCd/.62);text("冲刺",34,60,11,"#b7d8f4","left",600);rounded(72,57,114,6,3,"rgba(210,220,245,.2)");rounded(72,57,114*dashReady,6,3,dashReady>=1?"#7ff5ff":"#4d9bc9")}
  text("✦ "+stars,225,48,17,"#ffe99a","center",800);text("☾ "+moonsCollected.length+"/7",303,48,16,"#ffe6a0","center",800);if(combo>=2)text("连击 x"+combo,872,86,20,"#ffe08a","center",900);
  panel(363,16,234,54);text("第 "+level+" 关 · "+themes[level-1].name,480,32,17,"#fff","center",700);text("难度："+diffName(),480,53,12,"#d7e6ff","center",600);
  text("M 静音"+(muted?"：开":"：关"),930,26,11,"#e5edff","right",500);text("用时 "+fmtTime(levelTime),930,49,12,"#e5edff","right",600);
