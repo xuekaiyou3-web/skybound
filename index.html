@@ -143,7 +143,7 @@ function makeEnemy(type,x,y){let health=type==="shield"?4:type==="shooter"||type
 function bossHealth(base){return difficulty==="easy"?Math.floor(base*.75):difficulty==="hard"?Math.floor(base*1.25):base}
 function beginLevel(n,fresh=true){
  level=Math.max(1,Math.min(7,n));levelTime=0;clearRecorded=false;moonGotThisLevel=false;if(fresh){stars=0;hp=maxHp;achievementRunNew=0}else hp=Math.min(maxHp,hp);levelDamaged=false;combo=0;comboT=0;maxCombo=0;shake=0;
- const s=levelSpecs[level];world={len:s.len,platforms:s.plats.map(a=>({x:a[0],y:a[1],w:a[2],h:a[3]})),moving:s.moving.map(a=>({x:a[0],y:a[1],bx:a[0],by:a[1],w:a[2],h:a[3],amp:a[4],speed:a[5],t:rnd(0,6)})),hazards:s.haz.map(a=>({x:a[0],y:a[1],w:a[2],h:24})),winds:(s.winds||[]).map(a=>({x:a[0],y:a[1],w:a[2],h:a[3],fx:a[4],fy:a[5],phase:rnd(0,6)})),springs:(s.springs||[]).map(a=>({x:a[0],y:a[1],w:44,h:28,t:0})),items:s.stars.map(a=>({x:a[0],y:a[1],got:false,phase:rnd(0,6)})),checkpoints:s.check.map((a,i)=>({x:a[0],y:a[1],active:i===0&&false})),enemies:s.enemies.map(a=>makeEnemy(a[0],a[1],a[2])),bullets:[],drops:[],door:{x:s.len-90,y:405,w:54,h:85},checkpoint:{x:70,y:420},boss:(level===3||level===5)?{x:level===5?2760:2600,y:level===5?360:385,w:86,h:100,hp:bossHealth(level===5?42:24),max:bossHealth(level===5?42:24),flash:0,active:false,clock:0,shot:level===5?.95:1.3,summon:level===5?3.5:5,summonCount:0,charge:0,chargeTime:0,phase:1,dead:false,fast:level===5,trigger:level===5?2320:2180,minX:level===5?2420:2240}:null,bossBullets:[],bossDefeated:false};
+ const s=levelSpecs[level];world={len:s.len,platforms:s.plats.map(a=>({x:a[0],y:a[1],w:a[2],h:a[3]})),moving:s.moving.map(a=>({x:a[0],y:a[1],bx:a[0],by:a[1],w:a[2],h:a[3],amp:a[4],speed:a[5],t:rnd(0,6)})),hazards:s.haz.map(a=>({x:a[0],y:a[1],w:a[2],h:24})),winds:(s.winds||[]).map(a=>({x:a[0],y:a[1],w:a[2],h:a[3],fx:a[4],fy:a[5],phase:rnd(0,6)})),springs:(s.springs||[]).map(a=>({x:a[0],y:a[1],w:44,h:28,t:0})),items:s.stars.map(a=>({x:a[0],y:a[1],got:false,phase:rnd(0,6)})),checkpoints:s.check.map((a,i)=>({x:a[0],y:a[1],active:i===0&&false})),enemies:s.enemies.map(a=>makeEnemy(a[0],a[1],a[2])),bullets:[],drops:[],door:{x:s.len-90,y:405,w:54,h:85},checkpoint:{x:70,y:420},boss:(level===3||level===5)?{x:level===5?2760:2600,y:level===5?360:385,w:86,h:100,hp:bossHealth(level===5?42:24),max:bossHealth(level===5?42:24),flash:0,active:false,clock:0,shot:level===5?.95:1.3,summon:level===5?3.5:5,summonCount:0,charge:0,chargeWindup:0,chargeDir:-1,phase:1,dead:false,fast:level===5,trigger:level===5?2320:2180,minX:level===5?2420:2240}:null,bossBullets:[],bossDefeated:false};
  world.moon={x:s.moon[0],y:s.moon[1],got:moonsCollected.includes(level),phase:0};
  world.portals=(s.portals||[]).flatMap((a,i)=>[{x:a[0],y:a[1],pair:i*2+1,phase:0},{x:a[2],y:a[3],pair:i*2,phase:0}]);
  player={x:70,y:420,w:30,h:42,vx:0,vy:0,facing:1,onGround:false,jumps:0,coyote:0,jumpBuffer:0,slamming:false,dash:0,dashCd:0,portalCd:0,attack:0,attackCd:0,attackHit:new Set(),inv:0,hitCd:0,anim:0,shieldUsed:false};
@@ -248,7 +248,7 @@ function update(dt){
  if(p.y>H+120){damagePlayer(p.x-1);if(screen==="play")respawn()}
  if(p.onGround&&Math.abs(p.vy)<1&&Math.abs(p.vx)>200&&Math.random()<dt*14)emit(p.x+p.w/2,p.y+p.h,1,themes[level-1].glow,55);
  for(const h of world.hazards)if(overlaps(p,h)&&p.hitCd<=0){damagePlayer(h.x+h.w/2);p.hitCd=.8}
- for(const c of world.checkpoints)if(!c.active&&p.x+p.w>c.x&&p.x<c.x+25){c.active=true;world.checkpoint={x:c.x,y:420};emit(c.x+12,420,16,"#fff0a2",140);sound(850,.25,"sine",.05)}
+ for(const c of world.checkpoints)if(!c.active&&p.x+p.w>c.x&&p.x<c.x+25){c.active=true;world.checkpoint={x:c.x,y:420};showToast("存档点已激活");emit(c.x+12,420,16,"#fff0a2",140);sound(850,.25,"sine",.05)}
  for(const it of world.items){it.phase+=dt;if(!it.got&&Math.hypot(p.x+p.w/2-it.x,p.y+p.h/2-it.y)<31){it.got=true;stars++;totalStars++;checkAchievements();if(totalStars>=30)unlockSkill("shield","护盾");saveSkills();saveBest();emit(it.x,it.y,16,themes[level-1].glow,180);sound(980,.12,"sine",.06);sound(1320,.17,"sine",.04)}}
  const moon=world.moon;moon.phase+=dt;
  if(!moon.got&&!moonGotThisLevel&&Math.hypot(p.x+p.w/2-moon.x,p.y+p.h/2-moon.y)<34){moon.got=true;moonGotThisLevel=true;if(!moonsCollected.includes(level)){moonsCollected.push(level);saveMoons()}showToast("月亮碎片 "+moonsCollected.length+"/7");emit(moon.x,moon.y,26,"#ffd66e",210);sound(1180,.2,"triangle",.065);sound(1560,.28,"sine",.045)}
@@ -302,13 +302,14 @@ function updateBoss(dt){
  let b=world.boss,p=player;if(p.x>b.trigger)b.active=true;if(!b.active)return;
  b.flash=Math.max(0,b.flash-dt);b.clock+=dt;
  let phase=b.hp>b.max*.66?1:b.hp>b.max*.33?2:3;
- if(phase!==b.phase){b.phase=phase;b.summon=2.5;sound(120+phase*100,.22,"sawtooth",.055);emit(b.x+b.w/2,b.y+45,18,"#bd9eff",160)}
- if(b.charge>0){b.charge-=dt;b.x+=b.chargeDir*520*dt;if(b.x<b.minX||b.x>world.door.x-130){b.x=Math.max(b.minX,Math.min(world.door.x-130,b.x));b.charge=0}}
+ if(phase!==b.phase){b.phase=phase;b.summon=2.5;b.chargeWindup=0;b.charge=0;sound(120+phase*100,.22,"sawtooth",.055);emit(b.x+b.w/2,b.y+45,18,"#bd9eff",160)}
+ if(b.chargeWindup>0){b.chargeWindup=Math.max(0,b.chargeWindup-dt);if(b.chargeWindup<=0){b.charge=.72;sound(140,.2,"sawtooth",.045)}}
+ else if(b.charge>0){b.charge-=dt;b.x+=b.chargeDir*520*dt;if(b.x<b.minX||b.x>world.door.x-130){b.x=Math.max(b.minX,Math.min(world.door.x-130,b.x));b.charge=0}}
  else {b.x+=(Math.sign((p.x-b.x))*((phase===1)?35:20))*dt;b.x=Math.max(b.minX,Math.min(world.door.x-130,b.x));}
  b.shot-=dt;
  if(b.shot<=0){let n=phase===3?5:phase===2?3:1,aim=Math.atan2(p.y+15-(b.y+48),p.x+p.w/2-(b.x+b.w/2));for(let i=0;i<n;i++){let spread=phase===3?(-.7+i*.35):phase===2?((i-1)*.25):0;let ang=aim+spread;world.bossBullets.push({x:b.x+b.w/2,y:b.y+48,vx:Math.cos(ang)*300,vy:Math.sin(ang)*300,r:8,life:4,color:phase===3?"#ec9bff":"#ff9e86"})}b.shot=phase===3?(b.fast?.52:.78):phase===2?(b.fast?.9:1.2):(b.fast?1.2:1.65);sound(phase===3?260:200,.08,"square",.025)}
  if(phase>=2){b.summon-=dt;if(b.summon<=0){if(world.enemies.filter(e=>e.alive).length<6)world.enemies.push(makeEnemy(phase===3?(b.summonCount++%2?"charger":"patrol"):"patrol",b.x-80,448));b.summon=b.fast?(phase===3?3.2:4.8):(phase===3?5:7);emit(b.x,b.y+60,12,"#be9aff",120)}}
- if(phase===1&&b.clock>2.1&&b.charge<=0){b.charge=.72;b.chargeDir=p.x<b.x?-1:1;b.clock=0;sound(140,.2,"sawtooth",.04)}
+ if(phase===1&&b.clock>2.1&&b.charge<=0&&b.chargeWindup<=0){b.chargeWindup=.38;b.chargeDir=p.x<b.x?-1:1;b.clock=0;sound(280,.14,"triangle",.045)}
  if(overlaps(p,b)&&p.hitCd<=0){damagePlayer(b.x+b.w/2);p.hitCd=.9}
  for(const q of world.bossBullets){q.x+=q.vx*dt;q.y+=q.vy*dt;q.life-=dt;if(Math.hypot(p.x+p.w/2-q.x,p.y+p.h/2-q.y)<q.r+15){q.life=0;if(p.hitCd<=0){damagePlayer(q.x);p.hitCd=.7}}}
  world.bossBullets=world.bossBullets.filter(q=>q.life>0&&q.y>-50&&q.y<600)
@@ -389,9 +390,13 @@ function drawEnemy(e){
  if(e.hp<e.max){ctx.fillStyle="#272842";ctx.fillRect(e.x,e.y-8,e.w,4);ctx.fillStyle="#ff899c";ctx.fillRect(e.x,e.y-8,e.w*e.hp/e.max,4)}
 }
 function drawBoss(b){
- let x=b.x,y=b.y;ctx.save();ctx.translate(x+b.w/2,y+b.h/2);ctx.fillStyle=b.flash>0?"#fff":"#6f59b8";ctx.shadowBlur=24;ctx.shadowColor="#be8cff";
+ let windup=b.chargeWindup>0,flash=b.flash>0||(windup&&Math.floor(b.chargeWindup*22)%2===0);
+ let sx=windup?Math.sin(b.chargeWindup*90)*3.5:0;
+ let x=b.x,y=b.y;ctx.save();ctx.translate(x+b.w/2+sx,y+b.h/2);ctx.fillStyle=flash?(windup?"#ff9966":"#fff"):"#6f59b8";ctx.shadowBlur=windup?30:24;ctx.shadowColor=windup?"#ff6b57":"#be8cff";
  ctx.beginPath();ctx.moveTo(-42,22);ctx.lineTo(-39,-20);ctx.lineTo(-22,-43);ctx.lineTo(-5,-32);ctx.lineTo(8,-50);ctx.lineTo(21,-31);ctx.lineTo(40,-21);ctx.lineTo(43,25);ctx.lineTo(25,44);ctx.lineTo(-27,44);ctx.closePath();ctx.fill();
- ctx.fillStyle="#b99aff";ctx.beginPath();ctx.ellipse(0,8,29,34,0,0,Math.PI*2);ctx.fill();ctx.fillStyle="#fff2ad";ctx.shadowColor="#fff2ad";ctx.shadowBlur=12;ctx.beginPath();ctx.arc(-11,1,5,0,7);ctx.arc(12,1,5,0,7);ctx.fill();ctx.fillStyle="#382656";ctx.beginPath();ctx.arc(-10,1,2,0,7);ctx.arc(13,1,2,0,7);ctx.fill();ctx.restore();
+ ctx.fillStyle="#b99aff";ctx.beginPath();ctx.ellipse(0,8,29,34,0,0,Math.PI*2);ctx.fill();ctx.fillStyle="#fff2ad";ctx.shadowColor="#fff2ad";ctx.shadowBlur=12;ctx.beginPath();ctx.arc(-11,1,5,0,7);ctx.arc(12,1,5,0,7);ctx.fill();ctx.fillStyle="#382656";ctx.beginPath();ctx.arc(-10,1,2,0,7);ctx.arc(13,1,2,0,7);ctx.fill();
+ if(windup){let d=b.chargeDir||-1;ctx.fillStyle="#ffe08a";ctx.shadowColor="#ff6b57";ctx.shadowBlur=14;ctx.beginPath();ctx.moveTo(d*76,0);ctx.lineTo(d*56,-14);ctx.lineTo(d*56,14);ctx.closePath();ctx.fill()}
+ ctx.restore();
 }
 function drawDoor(){let d=world.door,unlocked=!world.boss||world.boss.dead;ctx.save();ctx.shadowBlur=unlocked?25:8;ctx.shadowColor=unlocked?"#9df9ff":"#8a708c";let g=ctx.createLinearGradient(d.x,d.y,d.x+d.w,d.y);g.addColorStop(0,"#293b68");g.addColorStop(.5,unlocked?"#b7f9ff":"#614d70");g.addColorStop(1,"#293b68");ctx.fillStyle=g;ctx.beginPath();ctx.roundRect(d.x,d.y,d.w,d.h,24);ctx.fill();ctx.fillStyle=unlocked?"#e7ffff":"#a393ad";ctx.beginPath();ctx.ellipse(d.x+d.w/2,d.y+d.h/2,12,30,0,0,Math.PI*2);ctx.fill();ctx.restore()}
 function drawPlayer(){
@@ -451,7 +456,7 @@ function drawTouchControls(){
 function drawHud(){
  panel(18,16,326,64);text("生命",34,36,13,"#d7e6ff","left",600);
  for(let i=0;i<maxHp;i++){ctx.fillStyle=i<hp?"#ff849c":"rgba(210,220,245,.22)";ctx.shadowBlur=i<hp?9:0;ctx.shadowColor="#ff7994";ctx.beginPath();let x=82+i*20,y=36;ctx.moveTo(x,y+8);ctx.bezierCurveTo(x-13,y-1,x-6,y-10,x,y-3);ctx.bezierCurveTo(x+7,y-10,x+14,y-1,x,y+8);ctx.fill()}ctx.shadowBlur=0;
- if(player){let dashReady=1-Math.min(1,player.dashCd/.62);text("冲刺",34,60,11,"#b7d8f4","left",600);rounded(72,57,114,6,3,"rgba(210,220,245,.2)");rounded(72,57,114*dashReady,6,3,dashReady>=1?"#7ff5ff":"#4d9bc9")}
+ if(player){let dashReady=1-Math.min(1,player.dashCd/.62);text("冲刺",34,60,11,"#b7d8f4","left",600);rounded(72,57,92,6,3,"rgba(210,220,245,.2)");rounded(72,57,92*dashReady,6,3,dashReady>=1?"#7ff5ff":"#4d9bc9");if(skills.shield){let ok=!player.shieldUsed;ctx.fillStyle=ok?"#c7b2ff":"rgba(199,178,255,.25)";ctx.beginPath();ctx.arc(178,60,5,0,Math.PI*2);ctx.fill();text(ok?"盾":"破",187,60,10,ok?"#e9dfff":"#8c95b0","left",700)}}
  text("✦ "+stars,225,48,17,"#ffe99a","center",800);text("☾ "+moonsCollected.length+"/7",303,48,16,"#ffe6a0","center",800);if(combo>=2)text("连击 x"+combo,872,86,20,"#ffe08a","center",900);
  panel(363,16,234,54);text("第 "+level+" 关 · "+themes[level-1].name,480,32,17,"#fff","center",700);text("难度："+diffName(),480,53,12,"#d7e6ff","center",600);
  text("M 静音"+(muted?"：开":"：关"),930,26,11,"#e5edff","right",500);text("用时 "+fmtTime(levelTime),930,49,12,"#e5edff","right",600);
